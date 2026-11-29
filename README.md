@@ -1,19 +1,25 @@
-# ocserv for EL9
+# ocserv for Enterprise Linux
 
 RPM packaging of [ocserv](https://ocserv.openconnect-vpn.net/) for
-AlmaLinux / Rocky / RHEL 9, for x86_64 and aarch64.
+AlmaLinux / Rocky / RHEL 9 and 10 (including AlmaLinux 10 x86_64_v2).
 
 ## Install
 
 Download the RPM for your architecture and `RPM-GPG-KEY-ocserv` from the
 [Releases](../../releases) page.
 
+Verify the key's fingerprint (should be `DC4E073E4B3A0AB8274A660F10AE4C24EC1B4BA5`):
+
 ```bash
 gpg --show-keys RPM-GPG-KEY-ocserv
+```
+
+Import the key and install the package:
+
+```bash
 rpm --import RPM-GPG-KEY-ocserv
-rpm -K ocserv-1.6.0-1.1.el9.$(uname -m).rpm
 dnf install -y epel-release
-dnf install -y ./ocserv-1.6.0-1.1.el9.$(uname -m).rpm
+dnf install -y --setopt=localpkg_gpgcheck=1 ./ocserv-1.6.0-1.2.el10.x86_64.rpm
 ```
 
 To keep EPEL's older ocserv from replacing this build:
@@ -29,13 +35,11 @@ This package is based on
 - OIDC auth enabled
 - Bundled `llhttp`
 - Prebuilt man pages from the tarball
-- `ocserv` user is created with `%sysusers_create_compat`
+- On EL9 the `ocserv` user is created with `%sysusers_create_compat`
 - `openpgpverify` is replaced with `%gpgverify`
 - Dropped `pam-guard-page.patch` (already in 1.6.0)
-- `Release: 1.1%{?dist}`, so this build wins over an EPEL build of the same
+- `Release: 1.N%{?dist}`, so this build wins over an EPEL build of the same
   version
-- The `dbip-lite-*` recommendation is dropped, because those packages don't
-  exist for EL9
 
 ## Building
 
@@ -46,3 +50,5 @@ spectool -g -C SOURCES SPECS/ocserv.spec
 dnf builddep -y SPECS/ocserv.spec
 rpmbuild -ba --define "_sourcedir $PWD/SOURCES" SPECS/ocserv.spec
 ```
+
+On AlmaLinux 10's x86_64_v2 variant, add `--target x86_64_v2` to `rpmbuild`.

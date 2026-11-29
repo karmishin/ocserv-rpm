@@ -1,4 +1,5 @@
-# ocserv for EL9 (AlmaLinux / Rocky / RHEL 9).
+# ocserv for EL9 and EL10 (AlmaLinux / Rocky / RHEL), including AlmaLinux 10's
+# x86_64_v2 variant (build with --target x86_64_v2 on that variant).
 #
 # Based on Fedora's rawhide spec:
 # https://src.fedoraproject.org/rpms/ocserv/blob/19aceb80f8e603abe2606394646dd6d52fc71c2d/f/ocserv.spec
@@ -22,7 +23,7 @@ Name:		ocserv
 Version:	1.6.0
 # .1 so this build wins over an EPEL build of the same version (which would
 # lack OIDC); any newer upstream version from EPEL still takes precedence.
-Release:	1.1%{?dist}
+Release:	1.2%{?dist}
 Summary:	OpenConnect SSL VPN server
 
 # For a breakdown of the licensing, see PACKAGE-LICENSING
@@ -66,8 +67,11 @@ BuildRequires:	cjose-devel, jansson-devel, libcurl-devel
 BuildRequires:	iproute, ipcalc, openconnect, gnutls-utils
 BuildRequires:	jq, nftables, nmap-ncat, iperf3, iputils
 # without these the PAM tests (test-pam*, test-pass-pam-acct) aren't even
-# registered. test-gssapi* still skips: gssntlmssp isn't available for EL9.
+# registered. test-gssapi* still skips: gssntlmssp isn't packaged for EL.
 BuildRequires:	pam_wrapper, nss_wrapper
+# The test PAM stacks use pam_permit.so. On EL10 pam-devel only pulls in
+# pam-libs, and the modules live in pam, which minimal images lack.
+BuildRequires:	pam
 %if %{with root_tests}
 # test-replay and haproxy-proxyproto* skip without these, but when run as
 # root they need netns + tun, so only pull them in for privileged builds
@@ -89,7 +93,11 @@ Recommends:	pam
 # For occtl country resolution
 Recommends:	libmaxminddb
 
+%if 0%{?rhel} && 0%{?rhel} < 10
+# rpm < 4.19 doesn't create users from sysusers.d files itself, so the
+# pre scriptlet does it on EL9
 Requires(pre):		shadow-utils
+%endif
 %{?systemd_requires}
 
 #gnulib is bundled. See https://fedorahosted.org/fpc/ticket/174
@@ -99,8 +107,8 @@ Provides:	bundled(bobjenkins-hash) bundled(ccan-container_of)
 Provides:	bundled(ccan-htable) bundled(ccan-list)
 Provides:	bundled(ccan-check_type) bundled(ccan-build_assert)
 Provides:	bundled(pcl)
-# Upstream's default. EPEL 9's llhttp is older (9.2.1) and its soname
-# (libllhttp.so.<major>.<minor>) changes on minor upgrades.
+# Upstream's default. The system llhttp is older (EPEL 9: 9.2.1, EL10: 9.1.3),
+# and its soname (libllhttp.so.<major>.<minor>) changes on minor upgrades.
 Provides:	bundled(llhttp) = 9.4.1
 
 %description
@@ -156,7 +164,9 @@ install -D -p -m 644 %{SOURCE11} %{buildroot}%{_sysusersdir}/ocserv.conf
 %endif
 
 %pre
+%if 0%{?rhel} && 0%{?rhel} < 10
 %sysusers_create_compat %{SOURCE11}
+%endif
 mkdir -p %{_sysconfdir}/pki/ocserv/public
 mkdir -p -m 700 %{_sysconfdir}/pki/ocserv/private
 mkdir -p %{_sysconfdir}/pki/ocserv/cacerts
@@ -199,6 +209,10 @@ mkdir -p %{_sysconfdir}/pki/ocserv/cacerts
 %{_sysusersdir}/ocserv.conf
 
 %changelog
+* Mon Nov 30 2026 Mikhail Karmishin <mikhail@karmishin.com> - 1.6.0-1.2
+- Build for EL10 (x86_64, x86_64_v2, aarch64)
+- ocserv-genkey: fall back to uname -n when hostname is missing
+
 * Sun Nov 22 2026 Mikhail Karmishin <mikhail@karmishin.com> - 1.6.0-1.1
 - Update to 1.6.0 for EL9
 - Enable OIDC auth

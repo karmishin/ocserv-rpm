@@ -16,20 +16,36 @@ concurrency:
 
 jobs:
   rpm:
-    name: el9 ${{ matrix.arch }}
+    name: el${{ matrix.el }} ${{ matrix.arch }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - arch: x86_64
+          - { el: 9, arch: x86_64, runner: ubuntu-26.04, image: "almalinux:9" }
+          - { el: 9, arch: aarch64, runner: ubuntu-26.04-arm, image: "almalinux:9" }
+          # EL10 x86_64 is built for x86-64-v3, like RHEL 10
+          - { el: 10, arch: x86_64, runner: ubuntu-26.04, image: "almalinux:10" }
+          # AlmaLinux 10 also ships an x86-64-v2 variant for older CPUs. Its
+          # packages are labelled x86_64_v2; without --target rpm would label
+          # ours plain x86_64, and v2 systems would accept the v3 build.
+          - el: 10
+            arch: x86_64_v2
             runner: ubuntu-26.04
-          - arch: aarch64
-            runner: ubuntu-26.04-arm
+            image: "almalinux/10-base:10"
+            platform: "--platform linux/amd64/v2"
+            target: "--target x86_64_v2"
+          - { el: 10, arch: aarch64, runner: ubuntu-26.04-arm, image: "almalinux:10" }
     runs-on: ${{ matrix.runner }}
     container:
-      image: almalinux:9
-      options: --privileged
+      image: ${{ matrix.image }}
+      options: --privileged ${{ matrix.platform }}
     steps:
+      - name: Check the container's architecture
+        run: |
+          got=$(rpm -q --qf '%{ARCH}' glibc)
+          test "$got" = "${{ matrix.arch }}" || {
+            echo "container is $got, expected ${{ matrix.arch }}"; exit 1; }
+
       - name: Install build tooling
         run: |
           dnf -y install epel-release dnf-plugins-core
@@ -47,7 +63,7 @@ jobs:
 
       - name: Build (runs the full %check, including root tests)
         run: |
-          rpmbuild -ba --with root_tests \
+          rpmbuild -ba ${{ matrix.target }} --with root_tests \
             --define "_topdir $PWD/rpmbuild" \
             --define "_sourcedir $PWD/SOURCES" \
             SPECS/ocserv.spec
@@ -56,7 +72,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: testlog-${{ matrix.arch }}
+          name: testlog-el${{ matrix.el }}-${{ matrix.arch }}
           path: rpmbuild/BUILD/*/*/meson-logs/testlog.txt
           if-no-files-found: ignore
 
@@ -68,7 +84,7 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: rpms-${{ matrix.arch }}
+          name: rpms-el${{ matrix.el }}-${{ matrix.arch }}
           path: |
             rpmbuild/RPMS/*/*.rpm
             rpmbuild/SRPMS/*.src.rpm
@@ -94,16 +110,19 @@ jobs:
       - name: Collect RPMs
         run: |
           mkdir out
-          find artifacts -name '*.rpm' ! -name '*.src.rpm' -exec cp {} out/ \;
-          cp "$(find artifacts -name '*.src.rpm' | head -1)" out/
+          # Every build also produced its EL's source RPM; same-named copies
+          # overwrite each other, leaving one per EL.
+          find artifacts -name '*.rpm' -exec cp {} out/ \;
           ls -l out
 
       - name: Check tag matches the spec's version-release
         run: |
-          vr=$(rpm -qp --qf '%{VERSION}-%{RELEASE}' out/ocserv-[0-9]*.x86_64.rpm)
-          vr="${vr%.el*}"
-          test "${GITHUB_REF_NAME}" = "v${vr}" || {
-            echo "tag ${GITHUB_REF_NAME} != v${vr} from the spec"; exit 1; }
+          for f in out/ocserv-[0-9]*.rpm; do
+            vr=$(rpm -qp --qf '%{VERSION}-%{RELEASE}' "$f")
+            vr="${vr%.el*}"
+            test "${GITHUB_REF_NAME}" = "v${vr}" || {
+              echo "$f: tag ${GITHUB_REF_NAME} != v${vr} from the spec"; exit 1; }
+          done
 
       - name: Sign RPMs
         env:
@@ -121,6 +140,30 @@ jobs:
             --define "_gpg_sign_cmd_extra_args --batch --pinentry-mode loopback" \
             out/*.rpm
 
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed
+          path: out/*.rpm
+          if-no-files-found: error
+
+  # Check the signatures with each EL's own rpm (EL10's uses Sequoia, which
+  # has a stricter OpenPGP policy) before anything is published.
+  verify:
+    name: verify el${{ matrix.el }}
+    needs: sign
+    strategy:
+      matrix:
+        el: [9, 10]
+    runs-on: ubuntu-26.04
+    container: almalinux:${{ matrix.el }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed
+          path: out
+
       - name: Verify signatures against the committed public key
         run: |
           rpm --import RPM-GPG-KEY-ocserv
@@ -129,14 +172,8 @@ jobs:
             rpm -K "$f" | grep -q 'digests signatures OK$'
           done
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: signed
-          path: out/*.rpm
-          if-no-files-found: error
-
   release:
-    needs: sign
+    needs: verify
     runs-on: ubuntu-26.04
     permissions:
       contents: write

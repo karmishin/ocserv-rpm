@@ -16,11 +16,17 @@ if [ $# -gt 0 ]; then
     esac
 fi
 
+# hostname(1) isn't installed on minimal systems and container images (e.g.
+# EL10's); without it the certificates got an empty CN, certtool failed, and
+# the leftover keys stopped later runs from retrying. Fall back to the
+# kernel's node name.
+HOST=$(hostname -f 2>/dev/null || uname -n)
+
 #generate CA certificate/key
 if test ! -f /etc/pki/ocserv/private/ca.key;then
 mkdir -p /etc/pki/ocserv/private
 certtool --generate-privkey --key-type=$KEY_TYPE --outfile /etc/pki/ocserv/private/ca.key >/dev/null 2>&1
-echo "cn=`hostname -f` CA" >/etc/pki/ocserv/ca.tmpl
+echo "cn=$HOST CA" >/etc/pki/ocserv/ca.tmpl
 echo "expiration_days=-1" >>/etc/pki/ocserv/ca.tmpl
 echo "serial=1" >>/etc/pki/ocserv/ca.tmpl
 echo "ca" >>/etc/pki/ocserv/ca.tmpl
@@ -34,7 +40,7 @@ fi
 #generate server certificate/key
 if test ! -f /etc/pki/ocserv/private/server.key;then
 certtool --generate-privkey --key-type=$KEY_TYPE --outfile /etc/pki/ocserv/private/server.key >/dev/null 2>&1
-echo "cn=`hostname -f`" >/etc/pki/ocserv/server.tmpl
+echo "cn=$HOST" >/etc/pki/ocserv/server.tmpl
 echo "serial=2" >>/etc/pki/ocserv/server.tmpl
 echo "expiration_days=-1" >>/etc/pki/ocserv/server.tmpl
 echo "signing_key" >>/etc/pki/ocserv/server.tmpl
