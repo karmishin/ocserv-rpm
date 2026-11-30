@@ -23,11 +23,7 @@ jobs:
         include:
           - { el: 9, arch: x86_64, runner: ubuntu-26.04, image: "almalinux:9" }
           - { el: 9, arch: aarch64, runner: ubuntu-26.04-arm, image: "almalinux:9" }
-          # EL10 x86_64 is built for x86-64-v3, like RHEL 10
           - { el: 10, arch: x86_64, runner: ubuntu-26.04, image: "almalinux:10" }
-          # AlmaLinux 10 also ships an x86-64-v2 variant for older CPUs. Its
-          # packages are labelled x86_64_v2; without --target rpm would label
-          # ours plain x86_64, and v2 systems would accept the v3 build.
           - el: 10
             arch: x86_64_v2
             runner: ubuntu-26.04
@@ -61,7 +57,7 @@ jobs:
       - name: Install build dependencies
         run: dnf -y builddep --define '_with_root_tests 1' SPECS/ocserv.spec
 
-      - name: Build (runs the full %check, including root tests)
+      - name: Build
         run: |
           rpmbuild -ba ${{ matrix.target }} --with root_tests \
             --define "_topdir $PWD/rpmbuild" \
@@ -146,8 +142,6 @@ jobs:
           path: out/*.rpm
           if-no-files-found: error
 
-  # Check the signatures with each EL's own rpm (EL10's uses Sequoia, which
-  # has a stricter OpenPGP policy) before anything is published.
   verify:
     name: verify el${{ matrix.el }}
     needs: sign
