@@ -1,4 +1,8 @@
 #!/bin/sh
+# Create a self-signed CA and a server certificate for ocserv's default
+# configuration (server-cert and server-key in /etc/ocserv/ocserv.conf),
+# unless the keys already exist. Needs certtool from gnutls-utils.
+
 #default key type:rsa
 KEY_TYPE="rsa"
 
@@ -16,40 +20,67 @@ if [ $# -gt 0 ]; then
     esac
 fi
 
+PKI=/etc/pki/ocserv
+
+test -f $PKI/private/ca.key && test -f $PKI/private/server.key && exit 0
+
 # hostname(1) isn't installed on minimal systems and container images (e.g.
-# EL10's); without it the certificates got an empty CN, certtool failed, and
-# the leftover keys stopped later runs from retrying. Fall back to the
-# kernel's node name.
+# EL10's); fall back to the kernel's node name.
 HOST=$(hostname -f 2>/dev/null || uname -n)
 
+fail() {
+    echo "ocserv-genkey: $*" >&2
+    exit 1
+}
+
+command -v certtool >/dev/null 2>&1 || fail "certtool (gnutls-utils) not found"
+mkdir -p $PKI/public $PKI/cacerts || fail "cannot create $PKI"
+mkdir -p -m 700 $PKI/private || fail "cannot create $PKI/private"
+
+# Each key is written to a temporary name and moved into place only after
+# its certificate has been made, so a failed run leaves no key behind that
+# would stop the next run from retrying.
+TMP=$(mktemp -d $PKI/.genkey.XXXXXX) || fail "cannot create a temporary directory"
+trap 'rm -rf "$TMP"' EXIT
+
 #generate CA certificate/key
-if test ! -f /etc/pki/ocserv/private/ca.key;then
-mkdir -p /etc/pki/ocserv/private
-certtool --generate-privkey --key-type=$KEY_TYPE --outfile /etc/pki/ocserv/private/ca.key >/dev/null 2>&1
-echo "cn=$HOST CA" >/etc/pki/ocserv/ca.tmpl
-echo "expiration_days=-1" >>/etc/pki/ocserv/ca.tmpl
-echo "serial=1" >>/etc/pki/ocserv/ca.tmpl
-echo "ca" >>/etc/pki/ocserv/ca.tmpl
-echo "cert_signing_key" >>/etc/pki/ocserv/ca.tmpl
-certtool --template /etc/pki/ocserv/ca.tmpl \
-	--generate-self-signed --load-privkey /etc/pki/ocserv/private/ca.key \
-	--outfile /etc/pki/ocserv/cacerts/ca.crt >/dev/null 2>&1
-#rm -f /etc/pki/ocserv/ca.tmpl
+if test ! -f $PKI/private/ca.key;then
+	cat >$PKI/ca.tmpl <<-EOF
+	cn=$HOST CA
+	expiration_days=-1
+	serial=1
+	ca
+	cert_signing_key
+	EOF
+	certtool --generate-privkey --key-type=$KEY_TYPE --outfile $TMP/ca.key \
+		>$TMP/log 2>&1 &&
+	certtool --template $PKI/ca.tmpl \
+		--generate-self-signed --load-privkey $TMP/ca.key \
+		--outfile $TMP/ca.crt >$TMP/log 2>&1 ||
+		{ cat $TMP/log >&2; fail "cannot create the CA certificate"; }
+	mv -f $TMP/ca.crt $PKI/cacerts/ca.crt &&
+	mv -f $TMP/ca.key $PKI/private/ca.key || fail "cannot install the CA certificate"
 fi
 
 #generate server certificate/key
-if test ! -f /etc/pki/ocserv/private/server.key;then
-certtool --generate-privkey --key-type=$KEY_TYPE --outfile /etc/pki/ocserv/private/server.key >/dev/null 2>&1
-echo "cn=$HOST" >/etc/pki/ocserv/server.tmpl
-echo "serial=2" >>/etc/pki/ocserv/server.tmpl
-echo "expiration_days=-1" >>/etc/pki/ocserv/server.tmpl
-echo "signing_key" >>/etc/pki/ocserv/server.tmpl
-echo "encryption_key" >>/etc/pki/ocserv/server.tmpl
-certtool --template /etc/pki/ocserv/server.tmpl \
-	--generate-certificate --load-privkey /etc/pki/ocserv/private/server.key \
-	--load-ca-certificate /etc/pki/ocserv/cacerts/ca.crt --load-ca-privkey \
-	/etc/pki/ocserv/private/ca.key --outfile /etc/pki/ocserv/public/server.crt >/dev/null 2>&1
-#rm -f /etc/pki/ocserv/server.tmpl
+if test ! -f $PKI/private/server.key;then
+	cat >$PKI/server.tmpl <<-EOF
+	cn=$HOST
+	serial=2
+	expiration_days=-1
+	signing_key
+	encryption_key
+	EOF
+	certtool --generate-privkey --key-type=$KEY_TYPE --outfile $TMP/server.key \
+		>$TMP/log 2>&1 &&
+	certtool --template $PKI/server.tmpl \
+		--generate-certificate --load-privkey $TMP/server.key \
+		--load-ca-certificate $PKI/cacerts/ca.crt \
+		--load-ca-privkey $PKI/private/ca.key \
+		--outfile $TMP/server.crt >$TMP/log 2>&1 ||
+		{ cat $TMP/log >&2; fail "cannot create the server certificate"; }
+	mv -f $TMP/server.crt $PKI/public/server.crt &&
+	mv -f $TMP/server.key $PKI/private/server.key || fail "cannot install the server certificate"
 fi
 
 exit 0

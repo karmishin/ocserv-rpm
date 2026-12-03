@@ -21,13 +21,13 @@
 
 Name:		ocserv
 Version:	1.6.0
-# .1 so this build wins over an EPEL build of the same version (which would
-# lack OIDC); any newer upstream version from EPEL still takes precedence.
-Release:	1.2%{?dist}
+# 1.N so this build wins over an EPEL build of the same version
+Release:	1.3%{?dist}
 Summary:	OpenConnect SSL VPN server
 
-# For a breakdown of the licensing, see PACKAGE-LICENSING
-License:	GPL-2.0-or-later AND BSD-3-Clause AND MIT AND CC0-1.0
+# ocserv and PCL: GPL-2.0-or-later; ccan htable and gnulib: LGPL-2.1-or-later;
+# inih: BSD-3-Clause; ccan list and llhttp: MIT; other ccan modules: CC0-1.0
+License:	GPL-2.0-or-later AND LGPL-2.1-or-later AND BSD-3-Clause AND MIT AND CC0-1.0
 URL:		https://ocserv.openconnect-vpn.net/
 Source0:	https://www.infradead.org/ocserv/download/%{name}-%{version}.tar.xz
 Source1:	https://www.infradead.org/ocserv/download/%{name}-%{version}.tar.xz.sig
@@ -35,7 +35,6 @@ Source2:	gpgkey-1F42418905D8206AA754CCDC29EE58B996865171.gpg
 Source3:	ocserv.conf
 Source4:	ocserv.service
 Source5:	ocserv-pamd.conf
-Source6:	PACKAGE-LICENSING
 Source8:	ocserv-genkey
 Source9:	ocserv-script
 Source11:	ocserv.sysusers
@@ -107,6 +106,7 @@ Provides:	bundled(bobjenkins-hash) bundled(ccan-container_of)
 Provides:	bundled(ccan-htable) bundled(ccan-list)
 Provides:	bundled(ccan-check_type) bundled(ccan-build_assert)
 Provides:	bundled(pcl)
+Provides:	bundled(inih)
 # Upstream's default. The system llhttp is older (EPEL 9: 9.2.1, EL10: 9.1.3),
 # and its soname (libllhttp.so.<major>.<minor>) changes on minor upgrades.
 Provides:	bundled(llhttp) = 9.4.1
@@ -148,7 +148,6 @@ echo '%{tarball_sha512}  %{SOURCE0}' | sha512sum -c -
 %meson_build
 
 %install
-cp -a %{SOURCE6} PACKAGE-LICENSING
 install -D -p -m 644 %{SOURCE5} %{buildroot}%{_sysconfdir}/pam.d/ocserv
 install -D -p -m 644 %{SOURCE3} %{buildroot}%{_sysconfdir}/ocserv/ocserv.conf
 install -D -p -m 644 doc/profile.xml %{buildroot}%{_localstatedir}/lib/ocserv/profile.xml
@@ -156,6 +155,9 @@ install -D -p -m 755 %{SOURCE8} %{buildroot}%{_sbindir}/ocserv-genkey
 install -D -p -m 755 %{SOURCE9} %{buildroot}%{_bindir}/ocserv-script
 install -D -p -m 644 %{SOURCE4} %{buildroot}%{_unitdir}/ocserv.service
 install -D -p -m 644 %{SOURCE11} %{buildroot}%{_sysusersdir}/ocserv.conf
+install -d -m 755 %{buildroot}%{_sysconfdir}/pki/ocserv/public
+install -d -m 755 %{buildroot}%{_sysconfdir}/pki/ocserv/cacerts
+install -d -m 700 %{buildroot}%{_sysconfdir}/pki/ocserv/private
 %meson_install
 
 %if %{with check}
@@ -167,9 +169,6 @@ install -D -p -m 644 %{SOURCE11} %{buildroot}%{_sysusersdir}/ocserv.conf
 %if 0%{?rhel} && 0%{?rhel} < 10
 %sysusers_create_compat %{SOURCE11}
 %endif
-mkdir -p %{_sysconfdir}/pki/ocserv/public
-mkdir -p -m 700 %{_sysconfdir}/pki/ocserv/private
-mkdir -p %{_sysconfdir}/pki/ocserv/cacerts
 
 %post
 %systemd_post ocserv.service
@@ -181,8 +180,10 @@ mkdir -p %{_sysconfdir}/pki/ocserv/cacerts
 %systemd_postun_with_restart ocserv.service
 
 %files
-%license COPYING PACKAGE-LICENSING
+%license COPYING
 %license src/ccan/licenses/CC0 src/ccan/licenses/LGPL-2.1 src/ccan/licenses/BSD-MIT
+# the bundled llhttp and inih
+%license src/llhttp/LICENSE src/inih/LICENSE.txt
 %doc AUTHORS NEWS README.md doc/README-radius.md
 %if %{with oidc}
 %doc doc/README-oidc.md
@@ -193,6 +194,11 @@ mkdir -p %{_sysconfdir}/pki/ocserv/cacerts
 %config(noreplace) %{_sysconfdir}/ocserv/ocserv.conf
 %config(noreplace) %{_sysconfdir}/pam.d/ocserv
 %config(noreplace) %{_localstatedir}/lib/ocserv/profile.xml
+# ocserv-genkey's certificates
+%dir %{_sysconfdir}/pki/ocserv
+%dir %{_sysconfdir}/pki/ocserv/public
+%dir %{_sysconfdir}/pki/ocserv/cacerts
+%dir %attr(0700,root,root) %{_sysconfdir}/pki/ocserv/private
 
 %{_mandir}/man8/ocserv.8*
 %{_mandir}/man8/occtl.8*
@@ -209,6 +215,15 @@ mkdir -p %{_sysconfdir}/pki/ocserv/cacerts
 %{_sysusersdir}/ocserv.conf
 
 %changelog
+* Thu Dec 03 2026 Mikhail Karmishin <mikhail@karmishin.com> - 1.6.0-1.3
+- TLS 1.0/1.1 no longer accepted
+- Default tls-priorities to @SYSTEM:%%SERVER_PRECEDENCE
+- Rebase ocserv.conf on upstream's sample.config
+- ocserv.service: follow upstream's unit (/run/ocserv.pid, no syslog.target)
+- ocserv-genkey: no longer run by default, add error reporting
+- Own the /etc/pki/ocserv directories
+- Drop PACKAGE-LICENSING
+
 * Mon Nov 30 2026 Mikhail Karmishin <mikhail@karmishin.com> - 1.6.0-1.2
 - Build for EL10 (x86_64, x86_64_v2, aarch64)
 - ocserv-genkey: fall back to uname -n when hostname is missing
