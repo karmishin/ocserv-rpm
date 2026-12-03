@@ -74,9 +74,23 @@ jobs:
 
       - name: Install-test the built RPM
         run: |
-          dnf -y install $(ls rpmbuild/RPMS/*/ocserv-[0-9]*.rpm)
+          dnf -y install rpmbuild/RPMS/*/ocserv-[0-9]*.rpm
           ocserv --version 2>&1 | grep -E '^Compiled with: .*oidc_auth'
           rpm -V ocserv
+          systemd-analyze verify ocserv.service
+
+      - name: Test the default config
+        run: |
+          ocserv-genkey
+          certtool --verify --load-ca-certificate /etc/pki/ocserv/cacerts/ca.crt \
+            --infile /etc/pki/ocserv/public/server.crt
+          ocserv-genkey
+          if ocserv --test-config --config /etc/ocserv/ocserv.conf; then
+            echo "the default configuration has an address pool"; exit 1; fi
+          cp /etc/ocserv/ocserv.conf /tmp/ocserv.conf
+          echo 'ipv4-network = 192.168.1.0/24' >> /tmp/ocserv.conf
+          ocserv --test-config --config /tmp/ocserv.conf 2>&1 | tee /tmp/test-config.log
+          if grep -E 'replaced by|deprecated|unknown' /tmp/test-config.log; then exit 1; fi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

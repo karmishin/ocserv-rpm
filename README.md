@@ -19,10 +19,10 @@ Import the key and install the package:
 ```bash
 rpm --import RPM-GPG-KEY-ocserv
 dnf install -y epel-release
-dnf install -y --setopt=localpkg_gpgcheck=1 ./ocserv-1.6.0-1.2.el10.x86_64.rpm
+dnf install -y --setopt=localpkg_gpgcheck=1 ./ocserv-1.6.0-1.3.el10.x86_64.rpm
 ```
 
-To keep EPEL's older ocserv from replacing this build:
+To keep DNF from replacing this package:
 
 ```bash
 dnf config-manager --save --setopt=epel.excludepkgs=ocserv
@@ -34,6 +34,8 @@ This package is based on
 [Fedora rawhide's meson spec](https://src.fedoraproject.org/rpms/ocserv/blob/19aceb80f8e603abe2606394646dd6d52fc71c2d/f/ocserv.spec).
 - `tls-priorities` follows the system crypto policy
 - TLS 1.0/1.1 no longer accepted
+- `ocserv.conf` is based on upstream's sample config
+- `ocserv-genkey` isn't run on start
 - OIDC auth enabled
 - Bundled `llhttp`
 - Prebuilt man pages from the tarball
