@@ -19,7 +19,7 @@ Import the key and install the package:
 ```bash
 rpm --import RPM-GPG-KEY-ocserv
 dnf install -y epel-release
-dnf install -y --setopt=localpkg_gpgcheck=1 ./ocserv-1.6.0-1.3.el10.x86_64.rpm
+dnf install -y --setopt=localpkg_gpgcheck=1 ./ocserv-1.6.0-1.4.el10.x86_64.rpm
 ```
 
 To keep DNF from replacing this package:
@@ -42,6 +42,9 @@ This package is based on
 - On EL9 the `ocserv` user is created with `%sysusers_create_compat`
 - `openpgpverify` is replaced with `%gpgverify`
 - Dropped `pam-guard-page.patch` (already in 1.6.0)
+- Backported [upstream MR !644](https://gitlab.com/openconnect/ocserv/-/merge_requests/644):
+  `route = default` in a per-user or per-group file no longer breaks logins
+  with `restrict-user-to-routes`
 
 ## Building
 

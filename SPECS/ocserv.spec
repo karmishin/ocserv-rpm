@@ -22,7 +22,7 @@
 Name:		ocserv
 Version:	1.6.0
 # 1.N so this build wins over an EPEL build of the same version
-Release:	1.3%{?dist}
+Release:	1.4%{?dist}
 Summary:	OpenConnect SSL VPN server
 
 # ocserv and PCL: GPL-2.0-or-later; ccan htable and gnulib: LGPL-2.1-or-later;
@@ -43,6 +43,9 @@ Source11:	ocserv.sysusers
 # Test-only: the syslog LD_PRELOAD shim misses __syslog_chk() under
 # -D_FORTIFY_SOURCE, failing test-cert-opt-pass in distro builds.
 Patch0:		ocserv-syslog-shim-fortify.patch
+# Upstream MR !644 (issue #791): with restrict-user-to-routes, route = default
+# in a per-user/group file refused every login. Drop on the next rebase.
+Patch1:		ocserv-default-route-no-routes.patch
 
 BuildRequires:	gcc
 BuildRequires:	meson
@@ -215,6 +218,11 @@ install -d -m 700 %{buildroot}%{_sysconfdir}/pki/ocserv/private
 %{_sysusersdir}/ocserv.conf
 
 %changelog
+* Thu Dec 04 2026 Mikhail Karmishin <mikhail@karmishin.com> - 1.6.0-1.4
+- Backport upstream fix for per-user/group default routes (MR !644)
+- route = 0.0.0.0/0 requests the default route again (IPv6 included)
+- Every full tunnel sends X-CSTP-Tunnel-All-DNS: true
+
 * Thu Dec 03 2026 Mikhail Karmishin <mikhail@karmishin.com> - 1.6.0-1.3
 - TLS 1.0/1.1 no longer accepted
 - Default tls-priorities to @SYSTEM:%%SERVER_PRECEDENCE
