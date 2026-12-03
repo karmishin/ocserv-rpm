@@ -5,28 +5,25 @@ AlmaLinux / Rocky / RHEL 9 and 10.
 
 ## Install
 
-Download the RPM for your architecture and `RPM-GPG-KEY-ocserv` from the
-[Releases](../../releases) page.
-
-Verify the key's fingerprint (should be `DC4E073E4B3A0AB8274A660F10AE4C24EC1B4BA5`):
+Download the signing key and verify its fingerprint (should be
+`DC4E073E4B3A0AB8274A660F10AE4C24EC1B4BA5`):
 
 ```bash
-gpg --show-keys RPM-GPG-KEY-ocserv
+curl -fsSLO https://pkgs.karmishin.com/RPM-GPG-KEY-karmishin
+gpg --show-keys RPM-GPG-KEY-karmishin
 ```
 
-Import the key and install the package:
+Import the key, add the repo and install the package:
 
 ```bash
-rpm --import RPM-GPG-KEY-ocserv
-dnf install -y epel-release
-dnf install -y --setopt=localpkg_gpgcheck=1 ./ocserv-1.6.0-1.4.el10.x86_64.rpm
-```
-
-To keep DNF from replacing this package:
-
-```bash
+rpm --import RPM-GPG-KEY-karmishin
+dnf install -y epel-release dnf-plugins-core
+dnf config-manager --add-repo https://pkgs.karmishin.com/rpm/karmishin.repo
 dnf config-manager --save --setopt=epel.excludepkgs=ocserv
+dnf install -y ocserv
 ```
+
+You can also download RPM from [releases](../../releases) page and install it manually.
 
 ## Differences from Fedora's spec
 

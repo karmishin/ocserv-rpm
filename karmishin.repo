@@ -1,0 +1,22 @@
+[karmishin]
+name=karmishin - EL $releasever $basearch
+baseurl=https://pkgs.karmishin.com/rpm/el$releasever/$basearch/
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=https://pkgs.karmishin.com/RPM-GPG-KEY-karmishin
+
+[karmishin-debuginfo]
+name=karmishin - EL $releasever $basearch - debuginfo
+baseurl=https://pkgs.karmishin.com/rpm/el$releasever/debug/$basearch/
+enabled=0
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=https://pkgs.karmishin.com/RPM-GPG-KEY-karmishin
+
+[karmishin-source]
+name=karmishin - EL $releasever - source
+baseurl=https://pkgs.karmishin.com/rpm/el$releasever/source/
+enabled=0
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=https://pkgs.karmishin.com/RPM-GPG-KEY-karmishin
