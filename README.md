@@ -1,7 +1,7 @@
 # ocserv for Enterprise Linux
 
 RPM packaging of [ocserv](https://ocserv.openconnect-vpn.net/) for
-AlmaLinux / Rocky / RHEL 9 and 10 (including AlmaLinux 10 x86_64_v2).
+AlmaLinux / Rocky / RHEL 9 and 10.
 
 ## Install
 
@@ -32,14 +32,14 @@ dnf config-manager --save --setopt=epel.excludepkgs=ocserv
 
 This package is based on 
 [Fedora rawhide's meson spec](https://src.fedoraproject.org/rpms/ocserv/blob/19aceb80f8e603abe2606394646dd6d52fc71c2d/f/ocserv.spec).
+- `tls-priorities` follows the system crypto policy
+- TLS 1.0/1.1 no longer accepted
 - OIDC auth enabled
 - Bundled `llhttp`
 - Prebuilt man pages from the tarball
 - On EL9 the `ocserv` user is created with `%sysusers_create_compat`
 - `openpgpverify` is replaced with `%gpgverify`
 - Dropped `pam-guard-page.patch` (already in 1.6.0)
-- `Release: 1.N%{?dist}`, so this build wins over an EPEL build of the same
-  version
 
 ## Building
 
