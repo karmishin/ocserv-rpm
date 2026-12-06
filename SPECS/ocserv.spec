@@ -225,7 +225,7 @@ install -d -m 700 %{buildroot}%{_sysconfdir}/pki/ocserv/private
 - Bundled llhttp is now 9.4.3
 - BuildRequire procps-ng for the root tests (pgrep, sysctl)
 
-* Thu Dec 04 2026 Mikhail Karmishin <mikhail@karmishin.com> - 1.6.0-1.4
+* Fri Dec 04 2026 Mikhail Karmishin <mikhail@karmishin.com> - 1.6.0-1.4
 - Backport upstream fix for per-user/group default routes (MR !644)
 - route = 0.0.0.0/0 requests the default route again (IPv6 included)
 - Every full tunnel sends X-CSTP-Tunnel-All-DNS: true
