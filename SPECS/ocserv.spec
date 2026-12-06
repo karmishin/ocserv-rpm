@@ -17,12 +17,12 @@
 %global _hardened_build 1
 
 # SHA-512 of Source0; checked in %%prep before the signature.
-%global tarball_sha512 512d882b025d157023d0d658a19fbc5f9ecbee9949cd43f3e785e694c97c8c21200a396a64b8990bd9d332e713bfd85e4b2935969755280864b5bc73520f740c
+%global tarball_sha512 1dafe01f18159b890e8dd5f24a5d3637702c26457eca3900e71ae391f665976b63cee60c6141dabcfc3b5f7991c600ce7b769b2a897bb2ad207c6e8e70c8e774
 
 Name:		ocserv
-Version:	1.6.0
+Version:	1.6.1
 # 1.N so this build wins over an EPEL build of the same version
-Release:	1.4%{?dist}
+Release:	1.1%{?dist}
 Summary:	OpenConnect SSL VPN server
 
 # ocserv and PCL: GPL-2.0-or-later; ccan htable and gnulib: LGPL-2.1-or-later;
@@ -38,14 +38,11 @@ Source5:	ocserv-pamd.conf
 Source8:	ocserv-genkey
 Source9:	ocserv-script
 Source11:	ocserv.sysusers
-# (Fedora's pam-guard-page.patch is already part of the 1.6.0 tarball.)
+# (Fedora's pam-guard-page.patch is upstream since 1.6.0.)
 
 # Test-only: the syslog LD_PRELOAD shim misses __syslog_chk() under
 # -D_FORTIFY_SOURCE, failing test-cert-opt-pass in distro builds.
 Patch0:		ocserv-syslog-shim-fortify.patch
-# Upstream MR !644 (issue #791): with restrict-user-to-routes, route = default
-# in a per-user/group file refused every login. Drop on the next rebase.
-Patch1:		ocserv-default-route-no-routes.patch
 
 BuildRequires:	gcc
 BuildRequires:	meson
@@ -81,6 +78,9 @@ BuildRequires:	tcpdump, haproxy, vim-common
 # radius* need a RADIUS server (radiusd), test-year-2038 needs faketime,
 # ac-aes*-gcm-cipher check the openconnect version through pkg-config
 BuildRequires:	freeradius, libfaketime, openconnect-devel
+# test-occtl-fd-inherit finds the workers with pgrep and fails without it;
+# the fw-ocserv* tests enable forwarding in their namespaces with sysctl
+BuildRequires:	procps-ng
 %endif
 BuildRequires:	uid_wrapper
 # Fedora skips socket_wrapper on aarch64 (seccomp concerns); on EL9 the full
@@ -112,7 +112,7 @@ Provides:	bundled(pcl)
 Provides:	bundled(inih)
 # Upstream's default. The system llhttp is older (EPEL 9: 9.2.1, EL10: 9.1.3),
 # and its soname (libllhttp.so.<major>.<minor>) changes on minor upgrades.
-Provides:	bundled(llhttp) = 9.4.1
+Provides:	bundled(llhttp) = 9.4.3
 
 %description
 OpenConnect server (ocserv) is an SSL VPN server. Its purpose is to be a
@@ -218,6 +218,13 @@ install -d -m 700 %{buildroot}%{_sysconfdir}/pki/ocserv/private
 %{_sysusersdir}/ocserv.conf
 
 %changelog
+* Sun Dec 06 2026 Mikhail Karmishin <mikhail@karmishin.com> - 1.6.1-1.1
+- Update to 1.6.1
+- Drop ocserv-default-route-no-routes.patch (upstream)
+- Rebase ocserv.conf on 1.6.1's sample.config
+- Bundled llhttp is now 9.4.3
+- BuildRequire procps-ng for the root tests (pgrep, sysctl)
+
 * Thu Dec 04 2026 Mikhail Karmishin <mikhail@karmishin.com> - 1.6.0-1.4
 - Backport upstream fix for per-user/group default routes (MR !644)
 - route = 0.0.0.0/0 requests the default route again (IPv6 included)
