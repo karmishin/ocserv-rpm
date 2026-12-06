@@ -34,7 +34,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     container:
       image: ${{ matrix.image }}
-      options: --privileged ${{ matrix.platform }}
+      options: --privileged --init ${{ matrix.platform }}
     steps:
       - name: Check the container's architecture
         run: |
