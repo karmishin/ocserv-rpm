@@ -23,7 +23,7 @@ dnf config-manager --save --setopt=epel.excludepkgs=ocserv
 dnf install -y ocserv
 ```
 
-You can also download RPM from [releases](../../releases) page and install it manually.
+You can also download the RPM from [releases](../../releases) page and install it manually.
 
 ## Differences from Fedora's spec
 
