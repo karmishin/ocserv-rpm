@@ -23,6 +23,9 @@ dnf config-manager --save --setopt=epel.excludepkgs=ocserv
 dnf install -y ocserv
 ```
 
+On AlmaLinux 10's `x86_64_v2` variant, add
+`https://pkgs.karmishin.com/rpm/karmishin-x86_64_v2.repo` instead.
+
 You can also download the RPM from [releases](../../releases) page and install it manually.
 
 ## Differences from Fedora's spec

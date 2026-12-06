@@ -1,7 +1,7 @@
 #!/bin/bash
 # Usage: make-repo TREE RPM...
 #
-# Files each RPM into the DNF repository layout
+# Files each RPM into the DNF repository layout, then writes the .repo files
 set -euo pipefail
 
 tree=$1
@@ -46,3 +46,8 @@ find "$tree/rpm" -name '*.rpm' -printf '%h\n' | sort -u | while read -r dir; do
 	createrepo_c --quiet --update "$dir"
 	echo "metadata: $dir"
 done
+
+repo=$(dirname "$0")/../karmishin.repo
+cp "$repo" "$tree/rpm/karmishin.repo"
+# shellcheck disable=SC2016 # a literal $basearch
+sed 's/\$basearch/x86_64_v2/g' "$repo" >"$tree/rpm/karmishin-x86_64_v2.repo"

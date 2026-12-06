@@ -73,9 +73,15 @@ jobs:
           if-no-files-found: ignore
 
       - name: Install-test the built RPM
+        env:
+          ARCH: ${{ matrix.arch }}
         run: |
           .github/make-repo repo rpmbuild/RPMS/*/*.rpm rpmbuild/SRPMS/*.src.rpm
-          sed "s|https://pkgs.karmishin.com/|file://$PWD/repo/|" karmishin.repo \
+          repofile=repo/rpm/karmishin.repo
+          if [ "$ARCH" = x86_64_v2 ]; then
+            repofile=repo/rpm/karmishin-x86_64_v2.repo
+          fi
+          sed "s|https://pkgs.karmishin.com/|file://$PWD/repo/|" "$repofile" \
             > /etc/yum.repos.d/karmishin.repo
           nocheck=(--setopt='karmishin*.gpgcheck=0' --setopt='karmishin*.repo_gpgcheck=0')
           dnf -y install "${nocheck[@]}" --setopt=epel.excludepkgs=ocserv ocserv
@@ -296,12 +302,11 @@ jobs:
       - name: Upload
         run: |
           cp RPM-GPG-KEY-ocserv tree/RPM-GPG-KEY-karmishin
-          cp karmishin.repo tree/rpm/karmishin.repo
           up() { rclone copy --fast-list --checksum "$@" tree "$BUCKET"; }
           up --filter '- **/repomd.xml*' \
             --filter '+ /rpm/**.rpm' --filter '+ /rpm/**/repodata/**' --filter '- **' \
             --header-upload 'Cache-Control: public, max-age=31536000, immutable'
           up --include '/rpm/**/repodata/repomd.xml' --include '/rpm/**/repodata/repomd.xml.asc' \
             --header-upload 'Cache-Control: public, max-age=300'
-          up --include '/RPM-GPG-KEY-karmishin' --include '/rpm/karmishin.repo' \
+          up --include '/RPM-GPG-KEY-karmishin' --include '/rpm/*.repo' \
             --header-upload 'Cache-Control: public, max-age=3600'
