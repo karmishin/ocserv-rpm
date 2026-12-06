@@ -1,0 +1,53 @@
+#!/bin/bash
+# Usage: make-repo TREE RPM...
+#
+# Files each RPM into the DNF repository layout, then writes the .repo files
+set -euo pipefail
+
+tree=$1
+shift
+
+for f in "$@"; do
+	read -r name release arch < <(rpm -qp --nosignature \
+		--qf '%{NAME} %{RELEASE} %{ARCH}\n' "$f")
+	[[ $release =~ \.el([0-9]+) ]] || {
+		echo "$f: no .elN in release $release" >&2
+		exit 1
+	}
+	el=${BASH_REMATCH[1]}
+	case $f in
+	*.src.rpm) dir=el$el/source ;;
+	*) case $arch in
+		noarch)
+			# would have to go into every arch's repository
+			echo "$f: noarch packages are not supported" >&2
+			exit 1
+			;;
+		esac
+		case $name in
+		*-debuginfo | *-debugsource) dir=el$el/debug/$arch ;;
+		*) dir=el$el/$arch ;;
+		esac
+		;;
+	esac
+	dest=$tree/rpm/$dir/$(basename "$f")
+	mkdir -p "${dest%/*}"
+	if [ ! -e "$dest" ]; then
+		cp "$f" "$dest"
+		echo "added: $dest"
+	elif [ "$(sha256sum <"$f")" = "$(sha256sum <"$dest")" ]; then
+		echo "already there: $dest"
+	else
+		echo "::warning::$dest is already published with other content; keeping that"
+	fi
+done
+
+find "$tree/rpm" -name '*.rpm' -printf '%h\n' | sort -u | while read -r dir; do
+	createrepo_c --quiet --update "$dir"
+	echo "metadata: $dir"
+done
+
+repo=$(dirname "$0")/../karmishin.repo
+cp "$repo" "$tree/rpm/karmishin.repo"
+# shellcheck disable=SC2016 # a literal $basearch
+sed 's/\$basearch/x86_64_v2/g' "$repo" >"$tree/rpm/karmishin-x86_64_v2.repo"
