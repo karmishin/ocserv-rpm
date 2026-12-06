@@ -42,9 +42,6 @@ This package is based on
 - On EL9 the `ocserv` user is created with `%sysusers_create_compat`
 - `openpgpverify` is replaced with `%gpgverify`
 - Dropped `pam-guard-page.patch` (already in 1.6.0)
-- Backported [upstream MR !644](https://gitlab.com/openconnect/ocserv/-/merge_requests/644):
-  `route = default` in a per-user or per-group file no longer breaks logins
-  with `restrict-user-to-routes`
 
 ## Building
 
